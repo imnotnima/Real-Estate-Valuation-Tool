@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Valuation Ledger — House Price Prediction</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ink: {
+            950: 'var(--ink-950)',
+            900: 'var(--ink-900)',
+            800: 'var(--ink-800)',
+            700: 'var(--ink-700)',
+            600: 'var(--ink-600)',
+          },
+          cyan: {
+            DEFAULT: 'var(--cyan)',
+            soft: 'var(--cyan-soft)',
+            faint: 'var(--cyan-faint)',
+          },
+          gold: {
+            DEFAULT: 'var(--gold)',
+            soft: 'var(--gold-soft)',
+          },
+          slate: {
+            50: 'var(--slate-50)',
+            100: 'var(--slate-100)',
+            300: 'var(--slate-300)',
+            400: 'var(--slate-400)',
+            500: 'var(--slate-500)',
+            600: 'var(--slate-600)',
+          },
+        },
+        fontFamily: {
+          display: ['"Fraunces"', 'serif'],
+          sans: ['"Inter"', 'sans-serif'],
+          mono: ['"JetBrains Mono"', 'monospace'],
+        },
+      },
+    },
+  };
+</script>
+
+<style>
+  * { -webkit-font-smoothing: antialiased; }
+
+  /* ============ Theme tokens ============ */
+  /* Dark (default): night drafting table, cyanotype ink on navy */
+  :root {
+    --ink-950: #080D16;
+    --ink-900: #0B1420;
+    --ink-800: #101C2C;
+    --ink-700: #172640;
+    --ink-600: #233555;
+
+    --cyan: #6FE3D6;
+    --cyan-soft: #3FA69A;
+    --cyan-faint: rgba(111,227,214,0.12);
+    --cyan-ring: rgba(111,227,214,0.15);
+    --cyan-glow: rgba(111,227,214,0.7);
+    --grid-faint: rgba(111,227,214,0.06);
+    --grid-strong: rgba(111,227,214,0.13);
+
+    --gold: #E3B34D;
+    --gold-soft: #B98A34;
+    --gold-hover: #EFC164;
+    --error: #E4685D;
+
+    --slate-50: #F8FAFC;
+    --slate-100: #EAF0F6;
+    --slate-300: #CBD5E1;
+    --slate-400: #94A3B8;
+    --slate-500: #64748B;
+    --slate-600: #475569;
+
+    --border: rgba(255,255,255,0.10);
+    --border-strong: rgba(255,255,255,0.18);
+    --btn-bg: rgba(255,255,255,0.02);
+    --input-bg: rgba(255,255,255,0.03);
+    --input-bg-focus: rgba(255,255,255,0.045);
+
+    --glass-1: rgba(255,255,255,0.05);
+    --glass-2: rgba(255,255,255,0.02);
+    --scrollbar-thumb: rgba(111,227,214,0.3);
+    --selection: rgba(227,179,77,0.35);
+    --panel-shadow: rgba(0,0,0,0.6);
+    --segment-active-bg: rgba(111,227,214,0.14);
+    --segment-active-text: #EAF6F4;
+  }
+
+  /* Light: drafting paper, deep teal ink, brass stamp accent */
+  html.light {
+    --ink-950: #EDF2F4;
+    --ink-900: #F7FAFB;
+    --ink-800: #FFFFFF;
+    --ink-700: #E1E8EB;
+    --ink-600: #C7D2D6;
+
+    --cyan: #1E8579;
+    --cyan-soft: #146259;
+    --cyan-faint: rgba(30,133,121,0.10);
+    --cyan-ring: rgba(30,133,121,0.18);
+    --cyan-glow: rgba(30,133,121,0.45);
+    --grid-faint: rgba(30,133,121,0.07);
+    --grid-strong: rgba(30,133,121,0.16);
+
+    --gold: #B9791F;
+    --gold-soft: #8F5C15;
+    --gold-hover: #A5691A;
+    --error: #C6433A;
+
+    --slate-50: #0B1420;
+    --slate-100: #16232F;
+    --slate-300: #3C4C5C;
+    --slate-400: #57697C;
+    --slate-500: #74869A;
+    --slate-600: #94A3B0;
+
+    --border: rgba(15,32,45,0.10);
+    --border-strong: rgba(15,32,45,0.18);
+    --btn-bg: rgba(15,32,45,0.02);
+    --input-bg: rgba(15,32,45,0.025);
+    --input-bg-focus: rgba(15,32,45,0.045);
+
+    --glass-1: rgba(255,255,255,0.7);
+    --glass-2: rgba(255,255,255,0.4);
+    --scrollbar-thumb: rgba(30,133,121,0.35);
+    --selection: rgba(185,121,31,0.25);
+    --panel-shadow: rgba(15,32,45,0.16);
+    --segment-active-bg: rgba(30,133,121,0.12);
+    --segment-active-text: #0B2A26;
+  }
+
+  body {
+    background-color: var(--ink-950);
+  }
+
+  body, section, .glass-card, .field-input, #neighborhood-panel,
+  .segmented-btn, .crosshair::before, .crosshair::after {
+    transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease;
+  }
+
+  /* Blueprint grid backdrop */
+  .blueprint-grid {
+    background-image:
+      linear-gradient(var(--grid-faint) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-faint) 1px, transparent 1px),
+      linear-gradient(var(--grid-strong) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-strong) 1px, transparent 1px);
+    background-size: 16px 16px, 16px 16px, 80px 80px, 80px 80px;
+    background-position: -1px -1px;
+  }
+
+  /* Corner registration marks, a quiet nod to drafting sheets */
+  .crosshair { position: absolute; width: 18px; height: 18px; opacity: 0.35; }
+  .crosshair::before, .crosshair::after { content: ''; position: absolute; background: var(--cyan); }
+  .crosshair::before { top: 50%; left: 0; width: 100%; height: 1px; transform: translateY(-50%); }
+  .crosshair::after { left: 50%; top: 0; height: 100%; width: 1px; transform: translateX(-50%); }
+
+  .draw-path {
+    fill: none;
+    stroke: var(--cyan);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke-dashoffset 1.6s cubic-bezier(0.65, 0, 0.35, 1), stroke 0.35s ease;
+  }
+  .draw-path.pulse { stroke: var(--gold); transition: stroke 0.6s ease; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .fade-up { animation: fadeUp 0.5s ease both; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spin { animation: spin 0.9s linear infinite; }
+
+  .field-input {
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  }
+  .field-input:focus {
+    outline: none;
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 3px var(--cyan-ring);
+    background: var(--input-bg-focus);
+  }
+  .field-input.field-error { border-color: var(--error); box-shadow: 0 0 0 3px rgba(228,104,93,0.14); }
+
+  .glass-card {
+    background: linear-gradient(180deg, var(--glass-1), var(--glass-2));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  .segmented-btn[aria-pressed="true"] {
+    background: var(--segment-active-bg);
+    border-color: var(--cyan);
+    color: var(--segment-active-text);
+  }
+  .segmented-btn[aria-pressed="true"] .seg-dot { background: var(--cyan); box-shadow: 0 0 8px var(--cyan-glow); }
+
+  #neighborhood-panel {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease, background-color 0.35s ease, border-color 0.35s ease;
+    background-color: var(--ink-800);
+  }
+  #neighborhood-panel.open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  .scroll-thin::-webkit-scrollbar { width: 6px; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+
+  ::selection { background: var(--selection); }
+
+  /* Custom number steppers (replaces the generic white browser arrows) */
+  input[type="number"].no-native-spin::-webkit-inner-spin-button,
+  input[type="number"].no-native-spin::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"].no-native-spin {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  .number-field-wrap { position: relative; }
+
+  .number-stepper {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .num-step {
+    width: 20px;
+    height: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    border: 1px solid var(--gold-soft);
+    background: linear-gradient(180deg, rgba(227,179,77,0.14), rgba(227,179,77,0.04));
+    color: var(--gold);
+    cursor: pointer;
+    line-height: 0;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+  .num-step svg { width: 10px; height: 10px; pointer-events: none; }
+  .num-step:hover {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: var(--ink-950);
+  }
+  .num-step:active { transform: scale(0.9); }
+
+  /* Theme toggle */
+  #theme-toggle {
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    color: var(--cyan);
+  }
+  #theme-toggle:hover { border-color: var(--border-strong); }
+  #theme-toggle .icon-sun { display: none; }
+  html.light #theme-toggle .icon-sun { display: block; }
+  html.light #theme-toggle .icon-moon { display: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .draw-path { transition: none !important; }
+    .fade-up { animation: none !important; }
+    .spin { animation: spin 1.4s linear infinite; }
+    body, section, .glass-card, .field-input, #neighborhood-panel, .segmented-btn {
+      transition: none !important;
+    }
+  }
+</style>
+<script>
+  // Apply saved/system theme before paint to avoid a flash of the wrong theme
+  (function () {
+    const saved = localStorage.getItem('theme');
+    const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+    const isLight = saved ? saved === 'light' : prefersLight;
+    if (isLight) document.documentElement.classList.add('light');
+  })();
+</script>
+</head>
+
+<body class="min-h-screen font-sans text-slate-100 selection:bg-gold/30">
+
+  <!-- Theme toggle -->
+  <button id="theme-toggle" type="button" aria-label="Toggle light and dark mode"
+    class="fixed top-4 right-4 sm:top-5 sm:right-5 z-50 w-10 h-10 rounded-full flex items-center justify-center backdrop-blur-md transition">
+    <!-- shown in dark mode: crescent moon -->
+    <svg class="icon-moon w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none">
+      <path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+    </svg>
+    <!-- shown in light mode: sun -->
+    <svg class="icon-sun w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="12" r="4.4" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M12 2.5v2.6M12 18.9v2.6M21.5 12h-2.6M5.1 12H2.5M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+  </button>
+
+  <div class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- ============ LEFT: LEDGER / HERO ============ -->
+    <section class="relative lg:w-[45%] blueprint-grid bg-ink-950 flex flex-col justify-between overflow-hidden px-6 py-10 sm:px-10 sm:py-12 lg:px-14 lg:py-14 min-h-[420px] lg:min-h-screen">
+      <span class="crosshair" style="top:20px; left:20px;"></span>
+      <span class="crosshair" style="top:20px; right:20px;"></span>
+      <span class="crosshair" style="bottom:20px; left:20px;"></span>
+      <span class="crosshair" style="bottom:20px; right:20px;"></span>
+
+      <!-- Eyebrow + Title -->
+      <header class="relative z-10 max-w-md">
+        <p class="font-mono text-[11px] tracking-[0.25em] text-cyan uppercase mb-4">Valuation Ledger · Sheet 01</p>
+        <h1 class="font-display text-4xl sm:text-5xl leading-[1.08] text-slate-50">
+          Know what your<br class="hidden sm:block" /> home is worth.
+        </h1>
+        <p class="mt-4 text-sm text-slate-400 max-w-sm leading-relaxed">
+          Enter the property's specification and our model will draft an estimate, drawn to scale, in seconds.
+        </p>
+      </header>
+
+      <!-- Mansion line drawing -->
+      <div class="relative z-10 flex-1 flex items-center justify-center py-6 sm:py-8">
+        <svg id="house-svg" viewBox="0 0 420 240" class="w-full max-w-[380px] h-auto">
+          <!-- ground line -->
+          <path class="draw-path" d="M20 210 L400 210" />
+          <!-- pediment -->
+          <path class="draw-path" d="M172 95 L210 55 L248 95" />
+          <!-- entablature -->
+          <path class="draw-path" d="M168 98 H252" />
+          <!-- left wing wall -->
+          <path class="draw-path" d="M40 118 L40 210 L150 210 L150 118" />
+          <!-- right wing wall -->
+          <path class="draw-path" d="M270 118 L270 210 L380 210 L380 118" />
+          <!-- left wing cornice -->
+          <path class="draw-path" d="M32 118 H158 M36 110 H154 M32 118 L36 110 M158 118 L154 110" />
+          <!-- right wing cornice -->
+          <path class="draw-path" d="M262 118 H388 M266 110 H384 M262 118 L266 110 M388 118 L384 110" />
+          <!-- portico columns -->
+          <path class="draw-path" d="M180 98 V188 M197 98 V188 M223 98 V188 M240 98 V188" />
+          <!-- door with fanlight arch -->
+          <path class="draw-path" d="M198 188 L198 132 A12 12 0 0 1 222 132 L222 188 M210 132 L210 188" />
+          <!-- entry steps -->
+          <path class="draw-path" d="M190 210 L190 200 H230 L230 210" />
+          <!-- left wing windows -->
+          <path class="draw-path" d="M55 132 H77 V158 H55 Z M66 132 V158 M55 145 H77 M113 132 H135 V158 H113 Z M124 132 V158 M113 145 H135 M55 172 H77 V198 H55 Z M66 172 V198 M55 185 H77 M113 172 H135 V198 H113 Z M124 172 V198 M113 185 H135" />
+          <!-- right wing windows -->
+          <path class="draw-path" d="M285 132 H307 V158 H285 Z M296 132 V158 M285 145 H307 M343 132 H365 V158 H343 Z M354 132 V158 M343 145 H365 M285 172 H307 V198 H285 Z M296 172 V198 M285 185 H307 M343 172 H365 V198 H343 Z M354 172 V198 M343 185 H365" />
+          <!-- cupola -->
+          <path class="draw-path" d="M200 55 H220 V38 H200 Z M200 38 L210 24 L220 38 M210 24 V16" />
+          <!-- dimension ticks -->
+          <path class="draw-path" d="M40 218 L40 224 M380 218 L380 224 M40 221 L380 221" />
+        </svg>
+      </div>
+
+      <!-- Price / status panel -->
+      <div class="relative z-10 rounded-xl border border-[color:var(--border)] bg-ink-900/60 backdrop-blur-sm px-5 py-5 sm:px-6 sm:py-6">
+        <div class="flex items-center justify-between mb-2">
+          <p class="font-mono text-[11px] tracking-[0.2em] text-slate-400 uppercase">Estimated Value</p>
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-slate-600"></span>
+        </div>
+
+        <div id="price-idle" class="text-slate-500 font-mono text-sm">— awaiting specification —</div>
+
+        <div id="price-loading" class="hidden items-center gap-3 text-slate-300">
+          <svg class="spin w-5 h-5 text-cyan" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" opacity="0.25"/>
+            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span class="font-mono text-sm">drafting estimate…</span>
+        </div>
+
+        <div id="price-result" class="hidden">
+          <span class="font-display text-4xl sm:text-5xl text-gold" id="price-value">$0</span>
+          <p class="mt-1 text-xs text-slate-400 font-mono">based on the details provided</p>
+        </div>
+
+        <div id="price-error" class="hidden text-sm text-[color:var(--error)] font-mono leading-relaxed"></div>
+      </div>
+    </section>
+
+    <!-- ============ RIGHT: FORM ============ -->
+    <section class="relative lg:w-[55%] flex items-center justify-center px-5 py-12 sm:px-10 lg:px-16 bg-ink-900">
+      <form id="predict-form" novalidate class="w-full max-w-xl glass-card rounded-2xl border border-[color:var(--border)] p-6 sm:p-9 space-y-8 fade-up">
+
+        <div>
+          <p class="font-mono text-[11px] tracking-[0.25em] text-cyan uppercase mb-1">Property Specification</p>
+          <h2 class="font-display text-2xl text-slate-50">Tell us about the place</h2>
+        </div>
+
+        <!-- Area / Room -->
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label for="area" class="block text-xs font-mono text-slate-400 uppercase tracking-wide mb-2">Area (m²)</label>
+            <div class="number-field-wrap">
+              <input id="area" name="area" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 120"
+                class="no-native-spin field-input w-full rounded-lg pl-4 pr-9 py-3 text-slate-100 font-mono placeholder:text-slate-600" />
+              <div class="number-stepper">
+                <button type="button" class="num-step" data-target="area" data-dir="up" tabindex="-1" aria-label="Increase area">
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M5 15l7-7 7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button type="button" class="num-step" data-target="area" data-dir="down" tabindex="-1" aria-label="Decrease area">
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M5 9l7 7 7-7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="mt-1.5 text-xs text-[color:var(--error)] hidden" data-error-for="area">Enter a whole number greater than 0.</p>
+          </div>
+          <div>
+            <label for="room" class="block text-xs font-mono text-slate-400 uppercase tracking-wide mb-2">Rooms</label>
+            <div class="number-field-wrap">
+              <input id="room" name="room" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 3"
+                class="no-native-spin field-input w-full rounded-lg pl-4 pr-9 py-3 text-slate-100 font-mono placeholder:text-slate-600" />
+              <div class="number-stepper">
+                <button type="button" class="num-step" data-target="room" data-dir="up" tabindex="-1" aria-label="Increase rooms">
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M5 15l7-7 7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button type="button" class="num-step" data-target="room" data-dir="down" tabindex="-1" aria-label="Decrease rooms">
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M5 9l7 7 7-7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="mt-1.5 text-xs text-[color:var(--error)] hidden" data-error-for="room">Enter a whole number, 0 or more.</p>
+          </div>
+        </div>
+
+        <!-- Amenities -->
+        <div>
+          <p class="block text-xs font-mono text-slate-400 uppercase tracking-wide mb-3">Amenities</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+
+            <div class="segmented-group" data-field="parking">
+              <p class="text-sm text-slate-300 mb-2 flex items-center gap-2">
+                <svg class="w-4 h-4 text-cyan" viewBox="0 0 24 24" fill="none"><path d="M4 17V7a2 2 0 0 1 2-2h6.5a4.5 4.5 0 0 1 0 9H8v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Parking
+              </p>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-value="true" aria-pressed="false" class="segmented-btn flex items-center justify-center gap-1.5 rounded-lg border border-[color:var(--border)] bg-[color:var(--btn-bg)] py-2 text-sm text-slate-400 transition hover:border-[color:var(--border-strong)]">
+                  <span class="seg-dot w-1.5 h-1.5 rounded-full bg-slate-600"></span>Yes
+                </button>
+                <button type="button" data-value="false" aria-pressed="true" class="segmented-btn flex items-center justify-center gap-1.5 rounded-lg border border-[color:var(--border)] bg-[color:var(--btn-bg)] py-2 text-sm text-slate-400 transition hover:border-[color:var(--border-strong)]">
+                  <span class="seg-dot w-1.5 h-1.5 rounded-full bg-slate-600"></span>No
+                </button>
+              </div>
+            </div>
+
+            <div class="segmented-group" data-field="warehouse">
+              <p class="text-sm text-slate-300 mb-2 flex items-center gap-2">
+                <svg class="w-4 h-4 text-cyan" viewBox="0 0 24 24" fill="none"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-4v-6H8v6H4a1 1 0 0 1-1-1z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Warehouse
+              </p>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-value="true" aria-pressed="false" class="segmented-btn flex items-center justify-center gap-1.5 rounded-lg border border-[color:var(--border)] bg-[color:var(--btn-bg)] py-2 text-sm text-slate-400 transition hover:border-[color:var(--border-strong)]">
+                  <span class="seg-dot w-1.5 h-1.5 rounded-full bg-slate-600"></span>Yes
+                </button>
+                <button type="button" data-value="false" aria-pressed="true" class="segmented-btn flex items-center justify-center gap-1.5 rounded-lg border border-[color:var(--border)] bg-[color:var(--btn-bg)] py-2 text-sm text-slate-400 transition hover:border-[color:var(--border-strong)]">
+                  <span class="seg-dot w-1.5 h-1.5 rounded-full bg-slate-600"></span>No
+                </button>
+              </div>
+            </div>
+
+            <div class="segmented-group" data-field="elevator">
+              <p class="text-sm text-slate-300 mb-2 flex items-center gap-2">
+                <svg class="w-4 h-4 text-cyan" viewBox="0 0 24 24" fill="none"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Elevator
+              </p>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-value="true" aria-pressed="false" class="segmented-btn flex items-center justify-center gap-1.5 rounded-lg border border-[color:var(--border)] bg-[color:var(--btn-bg)] py-2 text-sm text-slate-400 transition hover:border-[color:var(--border-strong)]">
+                  <span class="seg-dot w-1.5 h-1.5 rounded-full bg-slate-600"></span>Yes
+                </button>
+                <button type="button" data-value="false" aria-pressed="true" class="segmented-btn flex items-center justify-center gap-1.5 rounded-lg border border-[color:var(--border)] bg-[color:var(--btn-bg)] py-2 text-sm text-slate-400 transition hover:border-[color:var(--border-strong)]">
+                  <span class="seg-dot w-1.5 h-1.5 rounded-full bg-slate-600"></span>No
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Neighborhood -->
+        <div class="relative">
+          <label for="neighborhood" class="block text-xs font-mono text-slate-400 uppercase tracking-wide mb-2">Neighborhood</label>
+          <div class="relative">
+            <input id="neighborhood" name="neighborhood" type="text" autocomplete="off" placeholder="Start typing a neighborhood…"
+              class="field-input w-full rounded-lg px-4 py-3 pr-10 text-slate-100 placeholder:text-slate-600" />
+            <svg class="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" viewBox="0 0 24 24" fill="none">
+              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.6"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <p class="mt-1.5 text-xs text-[color:var(--error)] hidden" data-error-for="neighborhood">Choose or enter a neighborhood name.</p>
+
+          <!-- Sliding side-window -->
+          <div id="neighborhood-panel"
+            class="absolute left-0 right-0 top-full mt-2 z-30 rounded-xl border border-cyan/30 shadow-[0_20px_50px_-15px_var(--panel-shadow)] overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-[color:var(--border)] flex items-center justify-between">
+              <span class="font-mono text-[10px] tracking-[0.2em] text-cyan uppercase">Matching Neighborhoods</span>
+              <span id="neighborhood-count" class="font-mono text-[10px] text-slate-500">0</span>
+            </div>
+            <ul id="neighborhood-list" class="max-h-56 overflow-y-auto scroll-thin py-1"></ul>
+            <div id="neighborhood-empty" class="hidden px-4 py-6 text-center text-sm text-slate-500 font-mono">No matches on file.</div>
+          </div>
+        </div>
+
+        <!-- Submit -->
+        <button type="submit" id="submit-btn"
+          class="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-gold text-ink-950 font-semibold py-3.5 transition hover:bg-[color:var(--gold-hover)] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed">
+          <span id="submit-label">Estimate value</span>
+          <svg id="submit-spinner" class="hidden spin w-4 h-4" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" opacity="0.3"/>
+            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </form>
+    </section>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------------------------------------------------------------------
+  // Config
+  // ---------------------------------------------------------------------
+  const API_URL = '/api/properties/';
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Static neighborhood list (no network request needed for autocomplete)
+  const NEIGHBORHOODS = [
+    "Abazar","Abbasabad","Absard","Abuzar","Afsarieh","Ahang","Air Force","Ajudaniye",
+    "Alborz Complex","Aliabad South","Amir Bahador","Amirabad","Amirieh","Andisheh",
+    "Aqdasieh","Araj","Argentina","Atabak","Azadshahr","Azarbaijan","Azari","Baghestan",
+    "Bahar","Baqershahr","Beryanak","Boloorsazi","Central Janatabad","Chahardangeh",
+    "Chardangeh","Chardivari","Chidz","Damavand","Darabad","Darakeh","Darband",
+    "Daryan No","Dehkade Olampic","Dezashib","Dolatabad","Dorous","East Ferdows Boulevard",
+    "East Pars","Ekbatan","Ekhtiarieh","Elahieh","Elm-O-Sanat","Enghelab","Eram",
+    "Eskandari","Fallah","Farmanieh","Fatemi","Feiz Garden","Firoozkooh",
+    "Firoozkooh Kuhsar","Gandhi","Garden Of Saba","Gheitarieh","Ghiyamdasht","Ghoba",
+    "Gholhak","Gisha","Golestan","Haft Tir","Hakimiyeh","Hashemi","Hassan Abad",
+    "Hekmat","Heravi","Heshmatieh","Hor Square","Islamshahr","Islamshahr Elahieh",
+    "Javadiyeh","Jeyhoon","Jordan","Kahrizak","Kamranieh","Karimkhan","Karoon",
+    "Kazemabad","Keshavarz Boulevard","Khademabad Garden","Khavaran","Komeil","Koohsar",
+    "Kook","Lavasan","Lavizan","Mahallati","Mahmoudieh","Majidieh","Malard","Marzdaran",
+    "Mehrabad","Mehrabad River River","Mehran","Mirdamad","Mirza Shirazi","Moniriyeh",
+    "Narmak","Nasim Shahr","Nawab","Naziabad","Nezamabad","Niavaran",
+    "North Program Organization","Northern Chitgar","Northern Janatabad",
+    "Northern Suhrawardi","Northren Jamalzadeh","Ostad Moein","Ozgol","Pakdasht",
+    "Pakdasht Khatunabad","Parand","Parastar","Pardis","Pasdaran",
+    "Persian Gulf Martyrs Lake","Pirouzi","Pishva","Punak","Qalandari","Qarchak",
+    "Qasr-Od-Dasht","Qazvin Imamzadeh Hassan","Railway","Ray","Ray - Montazeri",
+    "Ray - Pilgosh","Razi","Republic","Robat Karim","Rudhen","Saadat Abad","Sabalan",
+    "Sabashahr","Sadeghieh","Safadasht","Salehabad","Salsabil","Sattarkhan",
+    "Seyed Khandan","Shadabad","Shahedshahr","Shahr-E-Ziba","Shahrake Apadana",
+    "Shahrake Azadi","Shahrake Gharb","Shahrake Madaen","Shahrake Qods","Shahrake Quds",
+    "Shahrake Shahid Bagheri","Shahrakeh Naft","Shahran","Shahrara","Shahryar",
+    "Shams Abad","Shoosh","Si Metri Ji","Sohanak","Southern Chitgar","Southern Janatabad",
+    "Southern Program Organization","Southern Suhrawardi","Tajrish","Tarasht",
+    "Taslihat","Tehran Now","Tehransar","Telecommunication","Tenant","Thirteen November",
+    "Vahidieh","Vahidiyeh","Valiasr","Vanak","Varamin - Beheshti","Velenjak","Villa",
+    "Water Organization","Waterfall","West Ferdows Boulevard","West Pars","Yaftabad",
+    "Yakhchiabad","Yousef Abad","Zafar","Zaferanieh","Zargandeh","Zibadasht"
+  ];
+
+  // ---------------------------------------------------------------------
+  // Element refs
+  // ---------------------------------------------------------------------
+  const form = document.getElementById('predict-form');
+  const areaInput = document.getElementById('area');
+  const roomInput = document.getElementById('room');
+  const neighborhoodInput = document.getElementById('neighborhood');
+  const neighborhoodPanel = document.getElementById('neighborhood-panel');
+  const neighborhoodList = document.getElementById('neighborhood-list');
+  const neighborhoodEmpty = document.getElementById('neighborhood-empty');
+  const neighborhoodCount = document.getElementById('neighborhood-count');
+  const themeToggle = document.getElementById('theme-toggle');
+  const submitBtn = document.getElementById('submit-btn');
+  const submitLabel = document.getElementById('submit-label');
+  const submitSpinner = document.getElementById('submit-spinner');
+  const statusDot = document.getElementById('status-dot');
+
+  const priceIdle = document.getElementById('price-idle');
+  const priceLoading = document.getElementById('price-loading');
+  const priceResult = document.getElementById('price-result');
+  const priceError = document.getElementById('price-error');
+  const priceValueEl = document.getElementById('price-value');
+
+  // ---------------------------------------------------------------------
+  // State
+  // ---------------------------------------------------------------------
+  const state = {
+    parking: false,
+    warehouse: false,
+    elevator: false,
+  };
+
+  const neighborhoods = NEIGHBORHOODS; // static, in-memory list
+  let activeIndex = -1;            // keyboard highlight
+
+  // ---------------------------------------------------------------------
+  // House line-drawing animation
+  // ---------------------------------------------------------------------
+  function primeHouseDrawing() {
+    const paths = document.querySelectorAll('#house-svg .draw-path');
+    paths.forEach((p) => {
+      const length = p.getTotalLength();
+      p.style.strokeDasharray = String(length);
+      p.style.strokeDashoffset = String(length);
+    });
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        paths.forEach((p) => { p.style.strokeDashoffset = '0'; });
+      });
+    });
+  }
+
+  function pulseHouseDrawing() {
+    const paths = document.querySelectorAll('#house-svg .draw-path');
+    paths.forEach((p) => p.classList.add('pulse'));
+    window.setTimeout(() => paths.forEach((p) => p.classList.remove('pulse')), 900);
+  }
+
+  // ---------------------------------------------------------------------
+  // Segmented Yes/No controls (parking / warehouse / elevator)
+  // ---------------------------------------------------------------------
+  function initSegmentedGroups() {
+    document.querySelectorAll('.segmented-group').forEach((group) => {
+      const field = group.dataset.field;
+      const buttons = group.querySelectorAll('.segmented-btn');
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const boolValue = btn.dataset.value === 'true';
+          state[field] = boolValue;
+          buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        });
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------------
+  // Neighborhood list rendering (filters the static in-memory array)
+  // ---------------------------------------------------------------------
+  function renderNeighborhoodList(query) {
+    activeIndex = -1;
+
+    const q = query.trim().toLowerCase();
+    const matches = q
+      ? neighborhoods.filter((n) => n.toLowerCase().includes(q))
+      : neighborhoods;
+
+    neighborhoodCount.textContent = String(matches.length);
+
+    if (matches.length === 0) {
+      neighborhoodList.innerHTML = '';
+      neighborhoodEmpty.classList.remove('hidden');
+      return;
+    }
+
+    neighborhoodEmpty.classList.add('hidden');
+    neighborhoodList.innerHTML = matches
+      .slice(0, 60)
+      .map((name, i) => (
+        '<li>' +
+          '<button type="button" data-index="' + i + '" ' +
+          'class="neighborhood-option w-full text-left px-4 py-2.5 text-sm text-slate-300 hover:bg-cyan/10 hover:text-cyan transition font-mono">' +
+            highlightMatch(name, q) +
+          '</button>' +
+        '</li>'
+      ))
+      .join('');
+  }
+
+  function highlightMatch(name, query) {
+    if (!query) return escapeHtml(name);
+    const idx = name.toLowerCase().indexOf(query);
+    if (idx === -1) return escapeHtml(name);
+    const before = escapeHtml(name.slice(0, idx));
+    const match = escapeHtml(name.slice(idx, idx + query.length));
+    const after = escapeHtml(name.slice(idx + query.length));
+    return before + '<span class="text-cyan">' + match + '</span>' + after;
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function openNeighborhoodPanel() {
+    neighborhoodPanel.classList.add('open');
+  }
+
+  function closeNeighborhoodPanel() {
+    neighborhoodPanel.classList.remove('open');
+  }
+
+  function selectNeighborhood(name) {
+    neighborhoodInput.value = name;
+    clearFieldError('neighborhood');
+    closeNeighborhoodPanel();
+    neighborhoodInput.blur();
+  }
+
+  function initNeighborhoodField() {
+    neighborhoodInput.addEventListener('focus', () => {
+      renderNeighborhoodList(neighborhoodInput.value);
+      openNeighborhoodPanel();
+    });
+
+    neighborhoodInput.addEventListener('input', () => {
+      renderNeighborhoodList(neighborhoodInput.value);
+      openNeighborhoodPanel();
+    });
+
+    neighborhoodInput.addEventListener('keydown', (e) => {
+      const options = neighborhoodList.querySelectorAll('.neighborhood-option');
+      if (!options.length) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        activeIndex = Math.min(activeIndex + 1, options.length - 1);
+        highlightActive(options);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        activeIndex = Math.max(activeIndex - 1, 0);
+        highlightActive(options);
+      } else if (e.key === 'Enter' && activeIndex >= 0) {
+        e.preventDefault();
+        options[activeIndex].click();
+      } else if (e.key === 'Escape') {
+        closeNeighborhoodPanel();
+      }
+    });
+
+    neighborhoodList.addEventListener('click', (e) => {
+      const btn = e.target.closest('.neighborhood-option');
+      if (!btn) return;
+      selectNeighborhood(btn.textContent.trim());
+    });
+
+    // Click outside closes the panel
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#neighborhood-panel') && e.target !== neighborhoodInput) {
+        closeNeighborhoodPanel();
+      }
+    });
+  }
+
+  function highlightActive(options) {
+    options.forEach((opt, i) => {
+      opt.classList.toggle('bg-cyan/10', i === activeIndex);
+      opt.classList.toggle('text-cyan', i === activeIndex);
+    });
+    if (options[activeIndex]) {
+      options[activeIndex].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Validation
+  // ---------------------------------------------------------------------
+  function setFieldError(field, hasError) {
+    const input = document.getElementById(field);
+    const msg = document.querySelector('[data-error-for="' + field + '"]');
+    if (input) input.classList.toggle('field-error', hasError);
+    if (msg) msg.classList.toggle('hidden', !hasError);
+  }
+
+  function clearFieldError(field) {
+    setFieldError(field, false);
+  }
+
+  function validateForm() {
+    let valid = true;
+
+    const areaVal = areaInput.value.trim();
+    const areaNum = Number(areaVal);
+    const areaOk = areaVal !== '' && Number.isInteger(areaNum) && areaNum > 0;
+    setFieldError('area', !areaOk);
+    if (!areaOk) valid = false;
+
+    const roomVal = roomInput.value.trim();
+    const roomNum = Number(roomVal);
+    const roomOk = roomVal !== '' && Number.isInteger(roomNum) && roomNum >= 0;
+    setFieldError('room', !roomOk);
+    if (!roomOk) valid = false;
+
+    const neighborhoodOk = neighborhoodInput.value.trim().length > 0;
+    setFieldError('neighborhood', !neighborhoodOk);
+    if (!neighborhoodOk) valid = false;
+
+    return valid;
+  }
+
+  // Custom golden step buttons for area/room (replaces native spin arrows)
+  function initNumberSteppers() {
+    document.querySelectorAll('.num-step').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.target);
+        if (!input) return;
+        const min = input.min !== '' ? Number(input.min) : -Infinity;
+        const current = Number(input.value);
+        const base = Number.isFinite(current) ? current : (min === -Infinity ? 0 : min);
+        let next = btn.dataset.dir === 'up' ? base + 1 : base - 1;
+        if (next < min) next = min;
+        input.value = next;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+  }
+
+  // Prevent typing negative numbers at the source
+  [areaInput, roomInput].forEach((input) => {
+    input.addEventListener('input', () => {
+      if (input.value !== '' && Number(input.value) < 0) {
+        input.value = input.value.replace('-', '');
+      }
+      clearFieldError(input.id);
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === '-' || e.key === 'e' || e.key === '+') e.preventDefault();
+    });
+  });
+
+  // ---------------------------------------------------------------------
+  // Price display
+  // ---------------------------------------------------------------------
+  function showPriceState(nextState) {
+    [priceIdle, priceLoading, priceResult, priceError].forEach((el) => el.classList.add('hidden'));
+    priceLoading.classList.remove('flex');
+
+    const dotColor = { idle: 'bg-slate-600', loading: 'bg-cyan', result: 'bg-gold', error: 'bg-[color:var(--error)]' };
+    statusDot.className = 'w-2 h-2 rounded-full ' + dotColor[nextState];
+
+    if (nextState === 'idle') priceIdle.classList.remove('hidden');
+    if (nextState === 'loading') { priceLoading.classList.remove('hidden'); priceLoading.classList.add('flex'); }
+    if (nextState === 'result') priceResult.classList.remove('hidden');
+    if (nextState === 'error') priceError.classList.remove('hidden');
+  }
+
+  function animateCounter(targetValue) {
+    if (prefersReducedMotion) {
+      priceValueEl.textContent = formatCurrency(targetValue);
+      return;
+    }
+    const duration = 1100;
+    const start = performance.now();
+
+    function tick(now) {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+      const current = targetValue * eased;
+      priceValueEl.textContent = formatCurrency(current);
+      if (progress < 1) requestAnimationFrame(tick);
+      else priceValueEl.textContent = formatCurrency(targetValue);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function formatCurrency(value) {
+    return '$' + Math.round(value).toLocaleString('en-US');
+  }
+
+  // ---------------------------------------------------------------------
+  // Submit handler
+  // ---------------------------------------------------------------------
+  function setSubmitting(isSubmitting) {
+    submitBtn.disabled = isSubmitting;
+    submitLabel.textContent = isSubmitting ? 'Drafting…' : 'Estimate value';
+    submitSpinner.classList.toggle('hidden', !isSubmitting);
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    closeNeighborhoodPanel();
+
+    if (!validateForm()) {
+      showPriceState('error');
+      priceError.textContent = 'Check the highlighted fields and try again.';
+      return;
+    }
+
+    const payload = {
+      area: parseInt(areaInput.value, 10),
+      room: parseInt(roomInput.value, 10),
+      parking: state.parking,
+      warehouse: state.warehouse,
+      elevator: state.elevator,
+      neighborhood: neighborhoodInput.value.trim(),
+    };
+
+    setSubmitting(true);
+    showPriceState('loading');
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        let detail = '';
+        try {
+          const body = await res.json();
+          detail = body && (body.detail || JSON.stringify(body));
+        } catch (_) { /* ignore parse errors */ }
+        throw new Error('Server responded ' + res.status + (detail ? ': ' + detail : ''));
+      }
+
+      const data = await res.json();
+      const price = Number(data.price);
+
+      if (!Number.isFinite(price)) {
+        throw new Error('The response did not include a valid price.');
+      }
+
+      showPriceState('result');
+      animateCounter(price);
+      pulseHouseDrawing();
+
+    } catch (err) {
+      showPriceState('error');
+      priceError.textContent = err.message || 'Something went wrong while estimating the value. Please try again.';
+      console.error(err);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Theme toggle (light / dark)
+  // ---------------------------------------------------------------------
+  function initThemeToggle() {
+    themeToggle.addEventListener('click', () => {
+      const isLight = document.documentElement.classList.toggle('light');
+      localStorage.setItem('theme', isLight ? 'light' : 'dark');
+    });
+  }
+
+  // ---------------------------------------------------------------------
+  // Init
+  // ---------------------------------------------------------------------
+  document.addEventListener('DOMContentLoaded', () => {
+    primeHouseDrawing();
+    initSegmentedGroups();
+    initNeighborhoodField();
+    initThemeToggle();
+    initNumberSteppers();
+    form.addEventListener('submit', handleSubmit);
+  });
+})();
+</script>
+</body>
+</html>
