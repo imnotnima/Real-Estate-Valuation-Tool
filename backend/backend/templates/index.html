@@ -393,7 +393,7 @@
         </div>
 
         <div id="price-result" class="hidden">
-          <span class="font-display text-4xl sm:text-5xl text-gold" id="price-value">$0</span>
+          <span class="font-display text-4xl sm:text-5xl text-gold" id="price-value">0 Toman</span>
           <p class="mt-1 text-xs text-slate-400 font-mono">based on the details provided</p>
         </div>
 
@@ -879,7 +879,7 @@
   }
 
   function formatCurrency(value) {
-    return '$' + Math.round(value).toLocaleString('en-US');
+    return Math.round(value).toLocaleString('en-US') + ' Toman';
   }
 
   // ---------------------------------------------------------------------
